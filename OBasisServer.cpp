@@ -108,7 +108,7 @@ bool __vectorcall COBasisServer::COBasisServerV(_In_ HRSRC hresBankTabellen, cha
 		vsmStream->ReadStringA(vasName, FT_SHORTSTR);
 
 		if(vstTabellen[ucTabelle].ucAttribute & AT_CRYPT){
-			LARGE_INTEGER liBytes; BYTE uc4PlainText[4]; VMBLOCK vbChipperText = nullptr;
+			LARGE_INTEGER liBytes; BYTE uc4PlainText[4]; VMBLOCK vbChipperText = nullptr; COStringA asDBDatei_NonCrypt; VMBLOCK vbPlainText;
 
 			vstTabellen[ucTabelle].vbDateiName_dbd = VMBlock(vmServer, ucDatabase_Lange + vasName->Length() + 9);
 			MemCopy(vstTabellen[ucTabelle].vbDateiName_dbd, pcDatabasePath, ucDatabase_Lange);
@@ -125,7 +125,23 @@ bool __vectorcall COBasisServer::COBasisServerV(_In_ HRSRC hresBankTabellen, cha
 				}
 				CloseHandle(hDatei);
 			}
-			else return false;
+			else{
+				asDBDatei_NonCrypt = vstTabellen[ucTabelle].vbDateiName_dbd; asDBDatei_NonCrypt.ShortRight(4);
+
+				if(INVALID_HANDLE_VALUE != (hDatei = CreateFile(asDBDatei_NonCrypt.c_Str(), GENERIC_WRITE | GENERIC_READ, 0, NULL, OPEN_EXISTING,
+																												FILE_ATTRIBUTE_NORMAL | FILE_FLAG_WRITE_THROUGH, NULL))){
+					if(!GetFileSizeEx(hDatei, &liBytes)){ CloseHandle(hDatei); return false; }
+				  vbPlainText = VMBlock(liBytes.LowPart);
+					if(LeseDatei(hDatei, vbPlainText, liBytes.LowPart, 0, ucInfo)){ VMFrei(vbPlainText); CloseHandle(hDatei); return false; }
+					
+					if(!EnCryptDatei(vbPlainText, vbChipperText, liBytes)){ VMFrei(vbPlainText); VMFrei(vbChipperText); CloseHandle(hDatei); return false; }
+					if(SchreibeDatei(hDatei, vbChipperText, liBytes.LowPart, 0, ucInfo)){ VMFrei(vbPlainText); VMFrei(vbChipperText); CloseHandle(hDatei); return false; }
+					VMFrei(vbPlainText); VMFrei(vbChipperText); CloseHandle(hDatei);
+
+					MoveFileEx(asDBDatei_NonCrypt.c_Str(), vstTabellen[ucTabelle].vbDateiName_dbd, MOVEFILE_REPLACE_EXISTING);
+				}
+				else return false;
+			}
 
 			vstTabellen[ucTabelle].vbDateiName_dbi = VMBlock(vmServer, ucDatabase_Lange + vasName->Length() + 9);
 			MemCopy(vstTabellen[ucTabelle].vbDateiName_dbi, pcDatabasePath, ucDatabase_Lange);
@@ -143,7 +159,23 @@ bool __vectorcall COBasisServer::COBasisServerV(_In_ HRSRC hresBankTabellen, cha
 				}
 				CloseHandle(hDatei);
 			}
-			else return false;
+			else{
+				asDBDatei_NonCrypt = vstTabellen[ucTabelle].vbDateiName_dbi; asDBDatei_NonCrypt.ShortRight(4);
+
+				if(INVALID_HANDLE_VALUE != (hDatei = CreateFile(asDBDatei_NonCrypt.c_Str(), GENERIC_WRITE | GENERIC_READ, 0, NULL, OPEN_EXISTING,
+																												FILE_ATTRIBUTE_NORMAL | FILE_FLAG_WRITE_THROUGH, NULL))){
+					if(!GetFileSizeEx(hDatei, &liBytes)){ CloseHandle(hDatei); return false; }
+					vbPlainText = VMBlock(liBytes.LowPart);
+					if(LeseDatei(hDatei, vbPlainText, liBytes.LowPart, 0, ucInfo)){ VMFrei(vbPlainText); CloseHandle(hDatei); return false; }
+
+					if(!EnCryptDatei(vbPlainText, vbChipperText, liBytes)){ VMFrei(vbPlainText); VMFrei(vbChipperText); CloseHandle(hDatei); return false; }
+					if(SchreibeDatei(hDatei, vbChipperText, liBytes.LowPart, 0, ucInfo)){ VMFrei(vbPlainText); VMFrei(vbChipperText); CloseHandle(hDatei); return false; }
+					VMFrei(vbPlainText); VMFrei(vbChipperText); CloseHandle(hDatei);
+
+					MoveFileEx(asDBDatei_NonCrypt.c_Str(), vstTabellen[ucTabelle].vbDateiName_dbi, MOVEFILE_REPLACE_EXISTING);
+				}
+				else return false;
+			}
 
 			vstTabellen[ucTabelle].vbDateiName_tmd = VMBlock(vmServer, ucDatabase_Lange + vasName->Length() + 9);
 			MemCopy(vstTabellen[ucTabelle].vbDateiName_tmd, pcDatabasePath, ucDatabase_Lange);
